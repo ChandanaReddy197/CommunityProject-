@@ -1,0 +1,418 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Daily to-do list</title>
+<meta name="claude:search" content="A to-do list web app. Add tasks with a priority and due date, tick them off, edit or delete them, and filter by all, active or done. Tasks are saved in the browser. Looks like a clean checklist or task tracker, in light and dark themes.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* Layout: one centered column. A header with today's date and progress, an add form, a filter bar, then the task list. */
+  :root {
+    --bg: #eef2f4;
+    --surface: #ffffff;
+    --surface-2: #e3e9ec;
+    --fg: #14222b;
+    --muted: #5a6b76;
+    --line: #d2dbe0;
+    --accent: #0b6e7f;
+    --accent-fg: #ffffff;
+    --accent-soft: #d6eef2;
+    --high: #b4302a;
+    --high-soft: #fbe3e1;
+    --med: #8a5a00;
+    --med-soft: #fbefcf;
+    --low: #2f6b3f;
+    --low-soft: #dff1e3;
+    --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e171c;
+      --surface: #16232a;
+      --surface-2: #1f3039;
+      --fg: #e6eef2;
+      --muted: #93a5af;
+      --line: #28404b;
+      --accent: #4cc3d6;
+      --accent-fg: #06222a;
+      --accent-soft: #15383f;
+      --high: #ff8a82;
+      --high-soft: #3b1c1b;
+      --med: #f0c05a;
+      --med-soft: #3a2d0d;
+      --low: #7fd493;
+      --low-soft: #17351f;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e171c;
+    --surface: #16232a;
+    --surface-2: #1f3039;
+    --fg: #e6eef2;
+    --muted: #93a5af;
+    --line: #28404b;
+    --accent: #4cc3d6;
+    --accent-fg: #06222a;
+    --accent-soft: #15383f;
+    --high: #ff8a82;
+    --high-soft: #3b1c1b;
+    --med: #f0c05a;
+    --med-soft: #3a2d0d;
+    --low: #7fd493;
+    --low-soft: #17351f;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    padding-block: 32px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+  header { display: flex; flex-direction: column; gap: 14px; }
+  .date { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  h1 { font-family: var(--font-display); font-size: clamp(28px, 7vw, 40px); line-height: 1.1; margin: 0; letter-spacing: -.02em; text-wrap: balance; }
+  .progress { display: flex; align-items: center; gap: 12px; }
+  .bar { flex: 1; min-width: 0; height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+  .bar > span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .25s ease; }
+  .count { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  form.add {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: 1fr;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row > * { min-width: 0; }
+  input[type="text"], input[type="date"], select {
+    font: inherit;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    min-height: 44px;
+  }
+  input[type="text"] { flex: 1 1 100%; }
+  input[type="date"], select { flex: 1 1 140px; }
+  input:focus-visible, select:focus-visible, button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    min-height: 44px;
+    padding: 0 16px;
+    font-weight: 600;
+  }
+  .primary { background: var(--accent); color: var(--accent-fg); flex: 1 1 120px; }
+  .primary:hover { filter: brightness(1.08); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .filters { display: flex; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 12px; }
+  .filters button { min-height: 36px; padding: 0 14px; background: transparent; color: var(--muted); font-weight: 500; }
+  .filters button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .ghost { background: transparent; color: var(--muted); border-color: var(--line); min-height: 36px; font-weight: 500; }
+  .ghost:hover { color: var(--fg); border-color: var(--muted); }
+
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  li.task {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 12px 12px 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  li.task.done .text { text-decoration: line-through; color: var(--muted); }
+  .check { appearance: none; -webkit-appearance: none; width: 24px; height: 24px; margin: 2px 0 0; flex: none; border: 2px solid var(--muted); border-radius: 7px; background: transparent; cursor: pointer; display: grid; place-content: center; }
+  .check:checked { background: var(--accent); border-color: var(--accent); }
+  .check:checked::after { content: ""; width: 6px; height: 11px; border: solid var(--accent-fg); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px, -1px); }
+  .check:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .text { overflow-wrap: anywhere; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12.5px; }
+  .chip { padding: 2px 9px; border-radius: 99px; font-weight: 600; background: var(--surface-2); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chip.high { background: var(--high-soft); color: var(--high); }
+  .chip.medium { background: var(--med-soft); color: var(--med); }
+  .chip.low { background: var(--low-soft); color: var(--low); }
+  .chip.overdue { background: var(--high-soft); color: var(--high); }
+  .actions { display: flex; gap: 2px; flex: none; }
+  .icon { min-height: 36px; min-width: 36px; padding: 0 8px; background: transparent; color: var(--muted); font-weight: 500; font-size: 13px; }
+  .icon:hover { color: var(--fg); background: var(--surface-2); }
+  .icon.del:hover { color: var(--high); background: var(--high-soft); }
+  .edit-input { width: 100%; }
+
+  .empty { text-align: center; color: var(--muted); padding: 36px 16px; border: 1px dashed var(--line); border-radius: 12px; }
+  .hint { font-size: 13px; color: var(--muted); background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; }
+
+  @media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="date" id="today"></div>
+    <h1>What needs doing today?</h1>
+    <div class="progress">
+      <div class="bar" role="progressbar" aria-label="Tasks completed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><span id="barfill"></span></div>
+      <div class="count" id="count"></div>
+    </div>
+  </header>
+
+  <form class="add" id="addForm" autocomplete="off">
+    <div class="row">
+      <input type="text" id="newText" placeholder="Add a task, for example: Book dentist appointment" aria-label="New task" maxlength="200" required>
+    </div>
+    <div class="row">
+      <input type="date" id="newDue" aria-label="Due date">
+      <select id="newPriority" aria-label="Priority">
+        <option value="high">High priority</option>
+        <option value="medium" selected>Medium priority</option>
+        <option value="low">Low priority</option>
+      </select>
+      <button type="submit" class="primary">Add task</button>
+    </div>
+  </form>
+
+  <div class="toolbar">
+    <div class="filters" role="group" aria-label="Filter tasks">
+      <button type="button" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-filter="active" aria-pressed="false">To do</button>
+      <button type="button" data-filter="done" aria-pressed="false">Done</button>
+    </div>
+    <button type="button" class="ghost" id="clearDone">Clear completed</button>
+  </div>
+
+  <div class="hint" id="hint" hidden>These are sample tasks to show how the list works. Delete them or tick them off whenever you like.</div>
+
+  <ul id="list" aria-live="polite"></ul>
+</div>
+
+<script>
+(function () {
+  var KEY = "daily-todo-v1";
+  var tasks = [];
+  var filter = "all";
+  var editingId = null;
+  var seeded = false;
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) { tasks = JSON.parse(raw) || []; return; }
+    } catch (e) {}
+    seeded = true;
+    var d = new Date();
+    var iso = function (offset) {
+      var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset);
+      return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+    };
+    tasks = [
+      { id: uid(), text: "Reply to pending emails", done: false, priority: "high", due: iso(0) },
+      { id: uid(), text: "Buy groceries for the week", done: false, priority: "medium", due: iso(1) },
+      { id: uid(), text: "Plan next week's schedule", done: true, priority: "low", due: "" }
+    ];
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch (e) {}
+  }
+  function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var list = $("list");
+
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function fmtDue(iso) {
+    var p = iso.split("-");
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+  var order = { high: 0, medium: 1, low: 2 };
+
+  function render() {
+    var total = tasks.length;
+    var done = tasks.filter(function (t) { return t.done; }).length;
+    var pct = total ? Math.round(done / total * 100) : 0;
+    $("barfill").style.width = pct + "%";
+    $("bar").setAttribute("aria-valuenow", pct);
+    $("count").textContent = done + " of " + total + " done";
+    $("hint").hidden = !seeded;
+
+    var shown = tasks.filter(function (t) {
+      return filter === "all" || (filter === "done" ? t.done : !t.done);
+    }).sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      if (order[a.priority] !== order[b.priority]) return order[a.priority] - order[b.priority];
+      return (a.due || "9999").localeCompare(b.due || "9999");
+    });
+
+    list.innerHTML = "";
+    if (!shown.length) {
+      var li = document.createElement("li");
+      li.className = "empty";
+      li.textContent = total === 0 ? "Nothing here yet. Add your first task above."
+        : filter === "done" ? "No completed tasks yet." : "All caught up. Nothing left to do.";
+      list.appendChild(li);
+      return;
+    }
+
+    var today = todayISO();
+    shown.forEach(function (t) {
+      var li = document.createElement("li");
+      li.className = "task" + (t.done ? " done" : "");
+      li.dataset.id = t.id;
+
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "check";
+      cb.checked = t.done;
+      cb.setAttribute("aria-label", "Mark done: " + t.text);
+      cb.dataset.act = "toggle";
+      li.appendChild(cb);
+
+      var body = document.createElement("div");
+      body.className = "body";
+      if (editingId === t.id) {
+        var inp = document.createElement("input");
+        inp.type = "text";
+        inp.className = "edit-input";
+        inp.value = t.text;
+        inp.maxLength = 200;
+        inp.id = "edit-" + t.id;
+        inp.setAttribute("aria-label", "Edit task text");
+        inp.dataset.act = "editfield";
+        body.appendChild(inp);
+      } else {
+        var tx = document.createElement("div");
+        tx.className = "text";
+        tx.textContent = t.text;
+        body.appendChild(tx);
+      }
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      var pc = document.createElement("span");
+      pc.className = "chip " + t.priority;
+      pc.textContent = t.priority.charAt(0).toUpperCase() + t.priority.slice(1);
+      meta.appendChild(pc);
+      if (t.due) {
+        var dc = document.createElement("span");
+        var late = !t.done && t.due < today;
+        dc.className = "chip" + (late ? " overdue" : "");
+        dc.textContent = (late ? "Overdue · " : "Due ") + fmtDue(t.due);
+        meta.appendChild(dc);
+      }
+      body.appendChild(meta);
+      li.appendChild(body);
+
+      var act = document.createElement("div");
+      act.className = "actions";
+      var eb = document.createElement("button");
+      eb.type = "button";
+      eb.className = "icon";
+      eb.dataset.act = editingId === t.id ? "save" : "edit";
+      eb.textContent = editingId === t.id ? "Save" : "Edit";
+      act.appendChild(eb);
+      var db = document.createElement("button");
+      db.type = "button";
+      db.className = "icon del";
+      db.dataset.act = "delete";
+      db.textContent = "Delete";
+      db.setAttribute("aria-label", "Delete: " + t.text);
+      act.appendChild(db);
+      li.appendChild(act);
+
+      list.appendChild(li);
+    });
+
+    if (editingId) {
+      var f = document.getElementById("edit-" + editingId);
+      if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+    }
+  }
+
+  function find(id) { return tasks.filter(function (t) { return t.id === id; })[0]; }
+  function commitEdit(id) {
+    var f = document.getElementById("edit-" + id);
+    var t = find(id);
+    if (t && f && f.value.trim()) t.text = f.value.trim();
+    editingId = null;
+    save();
+    render();
+  }
+
+  $("addForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var text = $("newText").value.trim();
+    if (!text) return;
+    seeded = false;
+    tasks.push({ id: uid(), text: text, done: false, priority: $("newPriority").value, due: $("newDue").value });
+    $("newText").value = "";
+    $("newDue").value = "";
+    save();
+    render();
+    $("newText").focus();
+  });
+
+  list.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-act]");
+    if (!el) return;
+    var li = el.closest("li.task");
+    if (!li) return;
+    var id = li.dataset.id;
+    var act = el.dataset.act;
+    var t = find(id);
+    if (act === "toggle" && t) { t.done = el.checked; save(); render(); }
+    else if (act === "delete") { tasks = tasks.filter(function (x) { return x.id !== id; }); if (editingId === id) editingId = null; save(); render(); }
+    else if (act === "edit") { editingId = id; render(); }
+    else if (act === "save") { commitEdit(id); }
+  });
+
+  list.addEventListener("keydown", function (e) {
+    if (e.target.dataset && e.target.dataset.act === "editfield") {
+      var id = e.target.closest("li.task").dataset.id;
+      if (e.key === "Enter") { e.preventDefault(); commitEdit(id); }
+      if (e.key === "Escape") { editingId = null; render(); }
+    }
+  });
+
+  document.querySelectorAll(".filters button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      filter = b.dataset.filter;
+      document.querySelectorAll(".filters button").forEach(function (x) {
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      });
+      render();
+    });
+  });
+
+  $("clearDone").addEventListener("click", function () {
+    tasks = tasks.filter(function (t) { return !t.done; });
+    save();
+    render();
+  });
+
+  $("today").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  load();
+  render();
+})();
+</script>
+
+</body></html>
